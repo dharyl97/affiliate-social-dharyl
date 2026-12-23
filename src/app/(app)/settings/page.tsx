@@ -37,7 +37,7 @@ export default async function SettingsPage() {
             </div>
             <div>
               <dt className="text-zinc-500">Scheduler</dt>
-              <dd>Due jobs are processed by /api/cron/process-queue or the Process due jobs button.</dd>
+              <dd>Due jobs are processed every 15 minutes by /api/cron/process-queue, or immediately with the Process due jobs button.</dd>
             </div>
           </dl>
         </Card>

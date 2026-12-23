@@ -128,7 +128,7 @@ Protect production cron calls:
 curl -H "Authorization: Bearer $CRON_SECRET" https://your-domain.com/api/cron/process-queue
 ```
 
-`vercel.json` schedules this route every five minutes. Set `CRON_SECRET` in the Vercel project. Vercel Cron sends `Authorization: Bearer $CRON_SECRET` when that variable is configured.
+`vercel.json` schedules this route every 15 minutes with Vercel Schedules, which Hobby accounts allow. Set `CRON_SECRET` in the Vercel project. Vercel sends `Authorization: Bearer $CRON_SECRET` when that variable is configured. On Hobby, a run can start anywhere inside a 15-minute window.
 
 ## Scripts
 
