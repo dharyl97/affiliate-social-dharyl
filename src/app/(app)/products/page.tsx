@@ -47,18 +47,18 @@ export default async function ProductsPage({
             const images = parseStoredImages(product.image_url);
             return (
             <Card key={product.id}>
+              <p className="font-medium">{product.description || product.name}</p>
+              <a href={product.affiliate_url} className="mt-2 block truncate text-sm text-teal-700" target="_blank" rel="noreferrer">
+                {product.affiliate_url}
+              </a>
               {images.length > 0 ? (
-                <div className={`mb-4 grid gap-2 ${images.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
+                <div className={`mt-4 grid gap-2 ${images.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
                   {images.slice(0, 4).map((image) => (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img key={image} src={image} alt="" className="h-40 w-full rounded-xl object-cover" />
                   ))}
                 </div>
               ) : null}
-              <p className="font-medium">{product.description || product.name}</p>
-              <a href={product.affiliate_url} className="mt-2 block truncate text-sm text-teal-700" target="_blank" rel="noreferrer">
-                {product.affiliate_url}
-              </a>
               <p className="mt-1 text-xs text-zinc-500">Added {formatDate(product.created_at)}</p>
               <div className="mt-4">
                 <ProductActions id={product.id} affiliateUrl={product.affiliate_url} />

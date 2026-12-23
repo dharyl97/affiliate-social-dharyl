@@ -178,7 +178,7 @@ export function ContentForm({
             ))}
           </div>
         ) : (
-          <p className="mt-3 text-sm text-zinc-500">Upload one or more images to appear under the link.</p>
+          <p className="mt-3 text-sm text-zinc-500">Upload one or more images to appear under the caption and link.</p>
         )}
       </div>
       {error ? <p className="text-sm text-red-600">{error}</p> : null}

@@ -204,15 +204,6 @@ export async function publishPagePhotos(params: {
   imageUrls: string[];
   caption: string;
 }) {
-  if (params.imageUrls.length === 1) {
-    return publishPagePhoto({
-      pageId: params.pageId,
-      pageAccessToken: params.pageAccessToken,
-      imageUrl: params.imageUrls[0],
-      caption: params.caption,
-    });
-  }
-
   const uploaded = [];
   for (const imageUrl of params.imageUrls) {
     const photo = await uploadPagePhoto({

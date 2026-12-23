@@ -50,6 +50,16 @@ export function ImagePicker({
     setUploading(false);
   }
 
+  function moveImage(index: number, direction: -1 | 1) {
+    const nextIndex = index + direction;
+    if (nextIndex < 0 || nextIndex >= images.length) return;
+    const next = [...images];
+    const current = next[index];
+    next[index] = next[nextIndex];
+    next[nextIndex] = current;
+    onChange(next);
+  }
+
   return (
     <div>
       <Label>Images</Label>
@@ -65,15 +75,36 @@ export function ImagePicker({
         }}
       />
       <p className="mt-1 text-xs text-zinc-500">
-        Select two or more images if you want a multi-photo Facebook post. Up to {MAX_POST_IMAGES} images.
+        Photos appear under the caption on Facebook. Use Left and Right to change photo order. Up to {MAX_POST_IMAGES} images.
       </p>
       {uploading ? <p className="mt-2 text-sm text-zinc-500">Uploading images...</p> : null}
       {images.length > 0 ? (
         <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-3">
-          {images.map((image) => (
+          {images.map((image, index) => (
             <div key={image.url} className="rounded-xl border border-zinc-200 p-2">
+              <p className="mb-2 text-xs font-medium text-zinc-500">Photo {index + 1}</p>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={image.url} alt="" className="h-28 w-full rounded-lg object-cover" />
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  disabled={index === 0}
+                  onClick={() => moveImage(index, -1)}
+                >
+                  Left
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  disabled={index === images.length - 1}
+                  onClick={() => moveImage(index, 1)}
+                >
+                  Right
+                </Button>
+              </div>
               <Button
                 type="button"
                 size="sm"
