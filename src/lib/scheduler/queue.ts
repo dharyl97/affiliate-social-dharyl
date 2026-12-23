@@ -1,7 +1,8 @@
 import { addDays, addMonths, addWeeks } from "date-fns";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { decryptSecret } from "@/lib/crypto";
-import { FacebookGraphError, publishPageFeed } from "@/lib/facebook/graph";
+import { FacebookGraphError, publishPageFeed, publishPagePhoto } from "@/lib/facebook/graph";
+import { buildFacebookPostMessage } from "@/lib/facebook/post-format";
 import type { RecurrenceRule } from "@/types/database";
 
 const TEMPORARY_LOCK_MS = 5 * 60 * 1000;
@@ -258,15 +259,22 @@ async function processPageJob(job: {
     return;
   }
 
-  const message = [content.caption, content.affiliate_link].filter(Boolean).join("\n\n");
+  const message = buildFacebookPostMessage(content.caption, content.affiliate_link) || content.title;
+  const pageAccessToken = decryptSecret(credentials.page_access_token_encrypted);
 
   try {
-    const result = await publishPageFeed({
-      pageId: page.page_id,
-      pageAccessToken: decryptSecret(credentials.page_access_token_encrypted),
-      message: message || content.title,
-      link: content.affiliate_link ?? undefined,
-    });
+    const result = content.image_url
+      ? await publishPagePhoto({
+          pageId: page.page_id,
+          pageAccessToken,
+          imageUrl: content.image_url,
+          caption: message,
+        })
+      : await publishPageFeed({
+          pageId: page.page_id,
+          pageAccessToken,
+          message,
+        });
 
     await admin
       .from("posting_jobs")
@@ -314,7 +322,7 @@ async function processGroupJob(job: {
   const admin = createAdminClient();
   const [{ data: content }, { data: page }, { data: account }, { data: group }, { data: schedule }] =
     await Promise.all([
-      admin.from("content_posts").select("title, caption, affiliate_link").eq("id", job.content_post_id).single(),
+      admin.from("content_posts").select("title, caption, affiliate_link, image_url").eq("id", job.content_post_id).single(),
       job.facebook_page_id
         ? admin.from("facebook_pages").select("id, name").eq("id", job.facebook_page_id).single()
         : Promise.resolve({ data: null }),
@@ -351,6 +359,8 @@ async function processGroupJob(job: {
     api_response: {
       note: "Meta discontinued the Facebook Groups API in April 2024. Manual sharing is required.",
       group_url: group?.url ?? null,
+      caption: buildFacebookPostMessage(content?.caption, content?.affiliate_link) || content?.title || null,
+      image_url: content?.image_url ?? null,
     },
     status: "manual_required",
     error_message: null,
@@ -359,7 +369,7 @@ async function processGroupJob(job: {
   await notify(
     job.user_id,
     "Manual Group share required",
-    `Share "${content?.title ?? "content"}" to ${groupName}. Official API publishing to Groups is not available.`,
+    `Share to ${groupName}: ${buildFacebookPostMessage(content?.caption, content?.affiliate_link) || content?.title || "content"}. Official API publishing to Groups is not available.`,
     "manual_share",
     "facebook_group",
     group?.id,

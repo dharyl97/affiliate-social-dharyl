@@ -1,3 +1,4 @@
+import { CopyShareButton } from "@/components/logs/copy-share-button";
 import { LogFilters } from "@/components/logs/log-filters";
 import { ManualShareButton } from "@/components/logs/manual-share-button";
 import { Badge } from "@/components/ui/badge";
@@ -74,7 +75,24 @@ export default async function LogsPage({
                     <p className="max-w-xs text-xs text-zinc-500">
                       {log.error_message ?? (log.api_response ? JSON.stringify(log.api_response) : "—")}
                     </p>
-                    {log.status === "manual_required" ? <ManualShareButton logId={log.id} /> : null}
+                    {log.status === "manual_required" ? (
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {typeof log.api_response?.caption === "string" ? (
+                          <CopyShareButton text={log.api_response.caption} />
+                        ) : null}
+                        {typeof log.api_response?.group_url === "string" ? (
+                          <a
+                            href={log.api_response.group_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex h-8 items-center rounded-lg border border-zinc-200 bg-white px-3 text-sm text-zinc-800"
+                          >
+                            Open Group
+                          </a>
+                        ) : null}
+                        <ManualShareButton logId={log.id} />
+                      </div>
+                    ) : null}
                   </td>
                 </tr>
               ))}

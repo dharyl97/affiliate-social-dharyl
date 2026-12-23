@@ -1,12 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { saveContentAction } from "@/app/actions/content";
 import { Button } from "@/components/ui/button";
 import { FieldError, Input, Label, Select, Textarea } from "@/components/ui/field";
+import { buildFacebookPostMessage } from "@/lib/facebook/post-format";
 import { contentSchema, type ContentInput } from "@/lib/validations";
 import type { AffiliateProduct, ContentPost, FacebookGroup, FacebookPage } from "@/types/database";
 
@@ -39,12 +40,11 @@ export function ContentForm({
     },
   });
 
-  const productId = useWatch({ control: form.control, name: "productId" });
+  const caption = useWatch({ control: form.control, name: "caption" });
+  const affiliateLink = useWatch({ control: form.control, name: "affiliateLink" });
+  const imageUrl = useWatch({ control: form.control, name: "imageUrl" });
   const selectedGroups = useWatch({ control: form.control, name: "groupIds" }) ?? [];
-  const selectedProduct = useMemo(
-    () => products.find((product) => product.id === productId),
-    [productId, products],
-  );
+  const previewMessage = buildFacebookPostMessage(caption, affiliateLink);
 
   return (
     <form
@@ -86,6 +86,9 @@ export function ContentForm({
               form.setValue("affiliateLink", product.affiliate_url);
               form.setValue("imageUrl", product.image_url ?? "");
               if (!form.getValues("title")) form.setValue("title", product.name);
+              if (!form.getValues("caption") && product.description) {
+                form.setValue("caption", product.description);
+              }
             }
           }}
         >
@@ -110,7 +113,13 @@ export function ContentForm({
       </div>
       <div className="md:col-span-2">
         <Label>Caption</Label>
-        <Textarea {...form.register("caption")} />
+        <Textarea
+          {...form.register("caption")}
+          placeholder="cheapest i can find 4 u"
+        />
+        <p className="mt-1 text-xs text-zinc-500">
+          Plain text only. The Shopee link is added after this, and Facebook turns it into a clickable link.
+        </p>
       </div>
       <div>
         <Label>Affiliate link</Label>
@@ -119,6 +128,9 @@ export function ContentForm({
       <div>
         <Label>Product image URL</Label>
         <Input {...form.register("imageUrl")} />
+        <p className="mt-1 text-xs text-zinc-500">
+          Upload the image on the product first. On Facebook, tapping the photo opens the photo. People open Shopee from the link in the caption.
+        </p>
       </div>
       <div>
         <Label>Status</Label>
@@ -159,10 +171,18 @@ export function ContentForm({
           Selected Groups create manual sharing tasks later. They are not published through a Graph API.
         </p>
       </div>
-      {selectedProduct?.image_url ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={selectedProduct.image_url} alt="" className="h-28 w-28 rounded-xl object-cover" />
-      ) : null}
+      <div className="md:col-span-2 rounded-xl border border-zinc-200 bg-zinc-50 p-4">
+        <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">Phone preview</p>
+        <p className="mt-3 whitespace-pre-wrap text-sm text-zinc-900">
+          {previewMessage || "Your caption and Shopee link will appear here."}
+        </p>
+        {imageUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={imageUrl} alt="" className="mt-3 max-h-80 w-full rounded-xl object-cover" />
+        ) : (
+          <p className="mt-3 text-sm text-zinc-500">Add a product image to post it like a photo on Facebook.</p>
+        )}
+      </div>
       {error ? <p className="md:col-span-2 text-sm text-red-600">{error}</p> : null}
       <div className="md:col-span-2">
         <Button type="submit" disabled={form.formState.isSubmitting || content?.status === "published"}>

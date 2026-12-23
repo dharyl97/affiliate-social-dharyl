@@ -1,11 +1,5 @@
 import { getMetaConfig } from "@/lib/env";
 
-export const FACEBOOK_SCOPES = [
-  "pages_show_list",
-  "pages_read_engagement",
-  "pages_manage_posts",
-] as const;
-
 type GraphError = {
   error?: {
     message?: string;
@@ -50,13 +44,13 @@ async function parseGraph<T>(response: Response): Promise<T> {
 }
 
 export function getFacebookOAuthUrl(state: string, redirectUri: string) {
-  const { appId, graphVersion } = getMetaConfig();
+  const { appId, configId, graphVersion } = getMetaConfig();
   const url = new URL(`https://www.facebook.com/${graphVersion}/dialog/oauth`);
   url.searchParams.set("client_id", appId);
   url.searchParams.set("redirect_uri", redirectUri);
   url.searchParams.set("state", state);
   url.searchParams.set("response_type", "code");
-  url.searchParams.set("scope", FACEBOOK_SCOPES.join(","));
+  url.searchParams.set("config_id", configId);
   return url.toString();
 }
 
@@ -142,13 +136,11 @@ export async function publishPageFeed(params: {
   pageId: string;
   pageAccessToken: string;
   message: string;
-  link?: string;
 }) {
   const body = new URLSearchParams({
     message: params.message,
     access_token: params.pageAccessToken,
   });
-  if (params.link) body.set("link", params.link);
 
   const { graphVersion } = getMetaConfig();
   const response = await fetch(`https://graph.facebook.com/${graphVersion}/${params.pageId}/feed`, {
@@ -157,4 +149,26 @@ export async function publishPageFeed(params: {
     body,
   });
   return parseGraph<{ id: string }>(response);
+}
+
+export async function publishPagePhoto(params: {
+  pageId: string;
+  pageAccessToken: string;
+  imageUrl: string;
+  caption: string;
+}) {
+  const body = new URLSearchParams({
+    url: params.imageUrl,
+    caption: params.caption,
+    published: "true",
+    access_token: params.pageAccessToken,
+  });
+
+  const { graphVersion } = getMetaConfig();
+  const response = await fetch(`https://graph.facebook.com/${graphVersion}/${params.pageId}/photos`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body,
+  });
+  return parseGraph<{ id: string; post_id?: string }>(response);
 }

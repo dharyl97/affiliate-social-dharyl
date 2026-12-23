@@ -32,11 +32,12 @@ export function getMetaConfig() {
   return {
     appId: process.env.META_APP_ID ?? "",
     appSecret: process.env.META_APP_SECRET ?? "",
+    configId: process.env.META_CONFIG_ID ?? "",
     graphVersion: process.env.META_GRAPH_API_VERSION ?? "v27.0",
   };
 }
 
 export function isMetaConfigured() {
-  const { appId, appSecret } = getMetaConfig();
-  return Boolean(appId && appSecret);
+  const { appId, appSecret, configId } = getMetaConfig();
+  return Boolean(appId && appSecret && configId);
 }

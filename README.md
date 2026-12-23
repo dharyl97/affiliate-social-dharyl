@@ -39,6 +39,7 @@ Fill in `.env.local`. Never commit that file.
 | `CRON_SECRET` | Shared secret for `/api/cron/process-queue` |
 | `META_APP_ID` | Meta app ID |
 | `META_APP_SECRET` | Meta app secret |
+| `META_CONFIG_ID` | Facebook Login for Business configuration ID |
 | `META_GRAPH_API_VERSION` | Graph API version, default `v27.0` |
 
 Generate an encryption key:
@@ -95,10 +96,11 @@ If email confirmation is enabled, confirm the signup email before signing in.
 
 ## Meta app setup
 
-1. Create a Meta app and enable Facebook Login.
+1. Create a Meta app and enable Facebook Login for Business.
 2. Add the OAuth redirect URI: `{NEXT_PUBLIC_APP_URL}/api/facebook/oauth/callback`
-3. Request only supported permissions: `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`.
-4. Publishing to Pages that you do not own or manage, or serving other businesses, requires Meta App Review and Advanced Access.
+3. Create a User access token configuration with `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, and `business_management`.
+4. Set `META_APP_ID`, `META_APP_SECRET`, and `META_CONFIG_ID`.
+5. Publishing to Pages that you do not own or manage, or serving other businesses, requires Meta App Review and Advanced Access.
 
 The app never calls a Groups publishing endpoint.
 

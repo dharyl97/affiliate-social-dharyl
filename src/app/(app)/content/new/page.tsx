@@ -14,7 +14,10 @@ export default async function NewContentPage() {
 
   return (
     <div>
-      <PageHeader title="Create content" description="Associate a product, Page, and optional Groups for later manual sharing." />
+      <PageHeader
+        title="Create content"
+        description="Posts go out as a plain caption, the Shopee link, and the product image."
+      />
       <Card>
         <ContentForm
           products={(products ?? []) as AffiliateProduct[]}

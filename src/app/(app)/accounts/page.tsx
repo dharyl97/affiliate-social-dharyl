@@ -45,8 +45,8 @@ export default async function AccountsPage({
       {!metaReady ? (
         <Card className="mb-4 border-amber-200 bg-amber-50">
           <p className="text-sm text-amber-900">
-            Add META_APP_ID and META_APP_SECRET to enable official Facebook Login. Supported permissions:
-            pages_show_list, pages_read_engagement, and pages_manage_posts.
+            Add META_APP_ID, META_APP_SECRET, and META_CONFIG_ID to enable official Facebook Login. Supported permissions:
+            pages_show_list, pages_read_engagement, pages_manage_posts, and business_management.
           </p>
         </Card>
       ) : null}

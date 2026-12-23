@@ -29,7 +29,7 @@ export default async function SettingsPage() {
             </div>
             <div>
               <dt className="text-zinc-500">Meta OAuth</dt>
-              <dd>{isMetaConfigured() ? "Configured" : "META_APP_ID and META_APP_SECRET required"}</dd>
+              <dd>{isMetaConfigured() ? "Configured" : "META_APP_ID, META_APP_SECRET, and META_CONFIG_ID required"}</dd>
             </div>
             <div>
               <dt className="text-zinc-500">Facebook Groups publishing</dt>
