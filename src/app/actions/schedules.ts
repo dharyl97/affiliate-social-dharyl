@@ -2,20 +2,36 @@
 
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
-import { manilaLocalInputToIso } from "@/lib/utils";
-import { scheduleSchema } from "@/lib/validations";
+import { nextManilaOccurrence, planWeeklySchedules } from "@/lib/scheduler/weekly";
 import { runScheduler } from "@/lib/scheduler/queue";
+import { scheduleSchema } from "@/lib/validations";
+
+async function insertScheduleGroups(
+  supabase: Awaited<ReturnType<typeof requireUser>>["supabase"],
+  userId: string,
+  scheduleId: string,
+  groupIds: string[],
+) {
+  if (groupIds.length === 0) return null;
+  const { error } = await supabase.from("posting_schedule_groups").insert(
+    groupIds.map((groupId) => ({
+      posting_schedule_id: scheduleId,
+      facebook_group_id: groupId,
+      user_id: userId,
+    })),
+  );
+  return error;
+}
 
 export async function saveScheduleAction(formData: FormData) {
   const { supabase, userId } = await requireUser();
-  const groupIds = formData.getAll("groupIds").map(String).filter(Boolean);
   const parsed = scheduleSchema.safeParse({
     contentPostId: formData.get("contentPostId"),
     facebookPageId: formData.get("facebookPageId"),
-    scheduledLocal: formData.get("scheduledLocal"),
-    recurrenceRule: formData.get("recurrenceRule") || "none",
-    recurrenceEndLocal: formData.get("recurrenceEndLocal") || undefined,
-    groupIds,
+    weekdays: formData.getAll("weekdays").map(Number),
+    batchTimes: formData.getAll("batchTimes").map(String).filter(Boolean).map((time) => time.slice(0, 5)),
+    staggerHours: Number(formData.get("staggerHours") || 0),
+    groupIds: formData.getAll("groupIds").map(String).filter(Boolean),
   });
 
   if (!parsed.success) {
@@ -34,27 +50,20 @@ export async function saveScheduleAction(formData: FormData) {
     return { error: "Only approved content can be scheduled." };
   }
 
-  const scheduledAt = manilaLocalInputToIso(parsed.data.scheduledLocal);
-  const payload = {
-    user_id: userId,
-    content_post_id: parsed.data.contentPostId,
-    facebook_page_id: parsed.data.facebookPageId,
-    scheduled_at: scheduledAt,
-    timezone: "Asia/Manila",
-    recurrence_rule: parsed.data.recurrenceRule,
-    recurrence_end_at: parsed.data.recurrenceEndLocal
-      ? manilaLocalInputToIso(parsed.data.recurrenceEndLocal)
-      : null,
-    status: "scheduled",
-  };
-
   const id = String(formData.get("id") ?? "");
-  let scheduleId = id;
 
   if (id) {
+    const scheduledAt = nextManilaOccurrence(parsed.data.weekdays[0], parsed.data.batchTimes[0]);
     const { error } = await supabase
       .from("posting_schedules")
-      .update(payload)
+      .update({
+        content_post_id: parsed.data.contentPostId,
+        facebook_page_id: parsed.data.facebookPageId,
+        scheduled_at: scheduledAt,
+        timezone: "Asia/Manila",
+        recurrence_rule: "weekly",
+        status: "scheduled",
+      })
       .eq("id", id)
       .eq("user_id", userId)
       .in("status", ["scheduled", "failed"]);
@@ -63,24 +72,37 @@ export async function saveScheduleAction(formData: FormData) {
       return { error: error.message };
     }
     await supabase.from("posting_schedule_groups").delete().eq("posting_schedule_id", id).eq("user_id", userId);
+    const groupError = await insertScheduleGroups(supabase, userId, id, parsed.data.groupIds);
+    if (groupError) return { error: groupError.message };
   } else {
-    const { data, error } = await supabase.from("posting_schedules").insert(payload).select("id").single();
-    if (error || !data) {
-      if (error?.code === "23505") return { error: "A schedule already exists for this content, Page, and time." };
-      return { error: error?.message ?? "Unable to create schedule" };
-    }
-    scheduleId = data.id;
-  }
+    const planned = planWeeklySchedules({
+      weekdays: parsed.data.weekdays,
+      batchTimes: parsed.data.batchTimes,
+      groupIds: parsed.data.groupIds,
+      staggerHours: parsed.data.staggerHours,
+    });
 
-  if (parsed.data.groupIds.length > 0) {
-    const { error } = await supabase.from("posting_schedule_groups").insert(
-      parsed.data.groupIds.map((groupId) => ({
-        posting_schedule_id: scheduleId,
-        facebook_group_id: groupId,
-        user_id: userId,
-      })),
-    );
-    if (error) return { error: error.message };
+    for (const slot of planned) {
+      const { data, error } = await supabase
+        .from("posting_schedules")
+        .insert({
+          user_id: userId,
+          content_post_id: parsed.data.contentPostId,
+          facebook_page_id: parsed.data.facebookPageId,
+          scheduled_at: slot.scheduledAt,
+          timezone: "Asia/Manila",
+          recurrence_rule: "weekly",
+          status: "scheduled",
+        })
+        .select("id")
+        .single();
+      if (error || !data) {
+        if (error?.code === "23505") return { error: "A schedule already exists for this content, Page, and time." };
+        return { error: error?.message ?? "Unable to create schedule" };
+      }
+      const groupError = await insertScheduleGroups(supabase, userId, data.id, slot.groupIds);
+      if (groupError) return { error: groupError.message };
+    }
   }
 
   await supabase
@@ -123,11 +145,20 @@ export async function cancelScheduleAction(id: string) {
     .eq("user_id", userId)
     .in("status", ["pending", "processing"]);
 
-  await supabase
-    .from("content_posts")
-    .update({ status: "approved" })
-    .eq("id", schedule.content_post_id)
-    .eq("user_id", userId);
+  const { data: remaining } = await supabase
+    .from("posting_schedules")
+    .select("id")
+    .eq("content_post_id", schedule.content_post_id)
+    .eq("user_id", userId)
+    .in("status", ["scheduled", "processing"]);
+
+  if (!remaining || remaining.length === 0) {
+    await supabase
+      .from("content_posts")
+      .update({ status: "approved" })
+      .eq("id", schedule.content_post_id)
+      .eq("user_id", userId);
+  }
 
   revalidatePath("/schedules");
   revalidatePath("/dashboard");

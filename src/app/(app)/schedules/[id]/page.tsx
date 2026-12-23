@@ -3,7 +3,6 @@ import { ScheduleForm } from "@/components/schedules/schedule-form";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { requireUser } from "@/lib/auth";
-import { isoToManilaLocalInput } from "@/lib/utils";
 import type { ContentPost, FacebookGroup, FacebookPage, PostingSchedule } from "@/types/database";
 
 export default async function EditSchedulePage({ params }: { params: Promise<{ id: string }> }) {
@@ -23,14 +22,10 @@ export default async function EditSchedulePage({ params }: { params: Promise<{ i
 
   return (
     <div>
-      <PageHeader title="Edit schedule" description="Update the Page, time, recurrence, or intended Groups." />
+      <PageHeader title="Edit schedule" description="Update the Page, weekday, time, or intended Groups." />
       <Card>
         <ScheduleForm
-          schedule={{
-            ...row,
-            scheduledLocal: isoToManilaLocalInput(row.scheduled_at),
-            recurrenceEndLocal: row.recurrence_end_at ? isoToManilaLocalInput(row.recurrence_end_at) : "",
-          }}
+          schedule={row}
           contents={(contents ?? []) as ContentPost[]}
           pages={(pages ?? []) as FacebookPage[]}
           groups={(groups ?? []) as FacebookGroup[]}

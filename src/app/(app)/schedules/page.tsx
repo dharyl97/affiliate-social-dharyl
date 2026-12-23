@@ -52,7 +52,7 @@ export default async function SchedulesPage({
     <div>
       <PageHeader
         title="Schedules"
-        description="Times are stored in UTC and displayed in Asia/Manila. Duplicate content, Page, and time combinations are blocked."
+        description="Pick weekdays and posting times. Groups are split into batches so share tasks do not all arrive at once."
         actions={
           <>
             <Link href="/schedules?view=calendar" className="rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm">
@@ -112,7 +112,7 @@ export default async function SchedulesPage({
               <div>
                 <p className="font-medium">{row.content_posts?.title ?? "Untitled"}</p>
                 <p className="text-sm text-zinc-500">
-                  {row.facebook_pages?.name ?? "Page"} · {formatDateTime(row.scheduled_at)} · {row.recurrence_rule}
+                  {row.facebook_pages?.name ?? "Page"} · {formatDateTime(row.scheduled_at)} · weekly
                 </p>
               </div>
               <div className="flex items-center gap-2">

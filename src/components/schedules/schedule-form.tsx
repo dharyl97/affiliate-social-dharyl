@@ -7,6 +7,13 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { saveScheduleAction } from "@/app/actions/schedules";
 import { Button } from "@/components/ui/button";
 import { FieldError, Input, Label, Select } from "@/components/ui/field";
+import {
+  DEFAULT_BATCH_TIMES,
+  DEFAULT_STAGGER_HOURS,
+  WEEKDAYS,
+  manilaTime,
+  manilaWeekday,
+} from "@/lib/scheduler/weekly";
 import { scheduleSchema, type ScheduleInput } from "@/lib/validations";
 import type { ContentPost, FacebookGroup, FacebookPage, PostingSchedule } from "@/types/database";
 
@@ -17,7 +24,7 @@ export function ScheduleForm({
   groups,
   selectedGroupIds,
 }: {
-  schedule?: PostingSchedule & { scheduledLocal?: string; recurrenceEndLocal?: string };
+  schedule?: PostingSchedule;
   contents: ContentPost[];
   pages: FacebookPage[];
   groups: FacebookGroup[];
@@ -30,16 +37,20 @@ export function ScheduleForm({
     defaultValues: {
       contentPostId: schedule?.content_post_id ?? "",
       facebookPageId: schedule?.facebook_page_id ?? "",
-      scheduledLocal: schedule?.scheduledLocal ?? "",
-      recurrenceRule: schedule?.recurrence_rule ?? "none",
-      recurrenceEndLocal: schedule?.recurrenceEndLocal ?? "",
+      weekdays: schedule ? [manilaWeekday(schedule.scheduled_at)] : [],
+      batchTimes: schedule ? [manilaTime(schedule.scheduled_at)] : DEFAULT_BATCH_TIMES,
+      staggerHours: schedule ? 0 : DEFAULT_STAGGER_HOURS,
       groupIds: selectedGroupIds,
     },
   });
   const selectedGroups = useWatch({ control: form.control, name: "groupIds" }) ?? [];
+  const selectedDays = useWatch({ control: form.control, name: "weekdays" }) ?? [];
+  const batchTimes = useWatch({ control: form.control, name: "batchTimes" }) ?? [];
+  const staggerHours = useWatch({ control: form.control, name: "staggerHours" }) ?? 0;
   const enabledGroups = groups.filter((group) => group.is_enabled);
   const allGroupsSelected =
     enabledGroups.length > 0 && enabledGroups.every((group) => selectedGroups.includes(group.id));
+  const allDaysSelected = WEEKDAYS.every((day) => selectedDays.includes(day.id));
 
   return (
     <form
@@ -50,9 +61,9 @@ export function ScheduleForm({
         if (schedule?.id) data.set("id", schedule.id);
         data.set("contentPostId", values.contentPostId);
         data.set("facebookPageId", values.facebookPageId);
-        data.set("scheduledLocal", values.scheduledLocal);
-        data.set("recurrenceRule", values.recurrenceRule);
-        data.set("recurrenceEndLocal", values.recurrenceEndLocal ?? "");
+        values.weekdays.forEach((day) => data.append("weekdays", String(day)));
+        values.batchTimes.forEach((time) => data.append("batchTimes", time));
+        data.set("staggerHours", String(values.staggerHours ?? 0));
         values.groupIds.forEach((id) => data.append("groupIds", id));
         const result = await saveScheduleAction(data);
         if (result.error) {
@@ -86,24 +97,112 @@ export function ScheduleForm({
         </Select>
         <FieldError message={form.formState.errors.facebookPageId?.message} />
       </div>
-      <div>
-        <Label>Date and time (Asia/Manila)</Label>
-        <Input type="datetime-local" {...form.register("scheduledLocal")} />
-        <FieldError message={form.formState.errors.scheduledLocal?.message} />
+      <div className="md:col-span-2">
+        <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+          <Label>Days of the week</Label>
+          {schedule ? null : (
+            <label className="flex items-center gap-2 text-sm text-zinc-700">
+              <input
+                type="checkbox"
+                checked={allDaysSelected}
+                onChange={(event) => {
+                  form.setValue("weekdays", event.target.checked ? WEEKDAYS.map((day) => day.id) : [], {
+                    shouldValidate: true,
+                  });
+                }}
+              />
+              Select all days
+            </label>
+          )}
+        </div>
+        <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+          {WEEKDAYS.map((day) => (
+            <label key={day.id} className="flex items-center gap-2 rounded-lg border border-zinc-200 px-3 py-2 text-sm">
+              <input
+                type="checkbox"
+                checked={selectedDays.includes(day.id)}
+                onChange={(event) => {
+                  if (schedule) {
+                    form.setValue("weekdays", [day.id], { shouldValidate: true });
+                    return;
+                  }
+                  form.setValue(
+                    "weekdays",
+                    event.target.checked
+                      ? [...selectedDays, day.id]
+                      : selectedDays.filter((value) => value !== day.id),
+                    { shouldValidate: true },
+                  );
+                }}
+              />
+              {day.label}
+            </label>
+          ))}
+        </div>
+        <FieldError message={form.formState.errors.weekdays?.message} />
       </div>
-      <div>
-        <Label>Recurrence</Label>
-        <Select {...form.register("recurrenceRule")}>
-          <option value="none">Does not repeat</option>
-          <option value="daily">Daily</option>
-          <option value="weekly">Weekly</option>
-          <option value="monthly">Monthly</option>
-        </Select>
+      <div className="md:col-span-2">
+        <Label>Posting times (Asia/Manila)</Label>
+        <div className="grid gap-2">
+          {batchTimes.map((time, index) => (
+            <div key={`${time}-${index}`} className="flex gap-2">
+              <Input
+                type="time"
+                value={time}
+                onChange={(event) => {
+                  const next = [...batchTimes];
+                  next[index] = event.target.value;
+                  form.setValue("batchTimes", next, { shouldValidate: true });
+                }}
+              />
+              {schedule || batchTimes.length === 1 ? null : (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() =>
+                    form.setValue(
+                      "batchTimes",
+                      batchTimes.filter((_, itemIndex) => itemIndex !== index),
+                      { shouldValidate: true },
+                    )
+                  }
+                >
+                  Remove
+                </Button>
+              )}
+            </div>
+          ))}
+        </div>
+        {schedule ? null : (
+          <Button
+            type="button"
+            variant="secondary"
+            className="mt-2"
+            onClick={() => form.setValue("batchTimes", [...batchTimes, "12:00"], { shouldValidate: true })}
+          >
+            Add posting time
+          </Button>
+        )}
+        <p className="mt-2 text-xs text-zinc-500">
+          Example: 7:00 AM, 1:00 PM, and 9:00 PM. Groups are split across these times.
+        </p>
+        <FieldError message={form.formState.errors.batchTimes?.message} />
       </div>
-      <div>
-        <Label>Recurrence end (optional)</Label>
-        <Input type="datetime-local" {...form.register("recurrenceEndLocal")} />
-      </div>
+      {schedule ? null : (
+        <div className="md:col-span-2">
+          <label className="flex items-center gap-2 text-sm text-zinc-700">
+            <input
+              type="checkbox"
+              checked={Number(staggerHours) > 0}
+              onChange={(event) => form.setValue("staggerHours", event.target.checked ? DEFAULT_STAGGER_HOURS : 0)}
+            />
+            Split each batch: half at the posting time, half {DEFAULT_STAGGER_HOURS} hours later
+          </label>
+          <p className="mt-1 text-xs text-zinc-500">
+            This keeps group share tasks from arriving all at once. The Page posts once per selected day, at the first batch.
+          </p>
+        </div>
+      )}
       <div className="md:col-span-2">
         <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
           <Label>Intended Facebook Groups (manual sharing)</Label>

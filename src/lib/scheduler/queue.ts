@@ -4,6 +4,7 @@ import { decryptSecret } from "@/lib/crypto";
 import { FacebookGraphError, publishPageFeed, publishPagePhotos } from "@/lib/facebook/graph";
 import { buildFacebookPostMessage } from "@/lib/facebook/post-format";
 import { parseStoredImages } from "@/lib/images";
+import { manilaDayRange } from "@/lib/scheduler/weekly";
 import type { RecurrenceRule } from "@/types/database";
 
 const TEMPORARY_LOCK_MS = 5 * 60 * 1000;
@@ -32,32 +33,49 @@ export async function enqueueDueSchedules(now = new Date()) {
       .eq("id", schedule.facebook_page_id)
       .single();
 
-    const { data: existingPageJob } = await admin
-      .from("posting_jobs")
-      .select("id")
-      .eq("posting_schedule_id", schedule.id)
-      .eq("job_type", "page_publish")
-      .in("status", ["pending", "processing"])
-      .maybeSingle();
-
-    if (!existingPageJob) {
-      await admin.from("posting_jobs").insert({
-        user_id: schedule.user_id,
-        posting_schedule_id: schedule.id,
-        content_post_id: schedule.content_post_id,
-        facebook_account_id: page?.facebook_account_id ?? null,
-        facebook_page_id: schedule.facebook_page_id,
-        job_type: "page_publish",
-        status: "pending",
-      });
-    }
-
-    const { data: groups } = await admin
+    const { data: groupsForSchedule } = await admin
       .from("posting_schedule_groups")
       .select("facebook_group_id")
       .eq("posting_schedule_id", schedule.id);
 
-    for (const group of groups ?? []) {
+    const dayRange = manilaDayRange(schedule.scheduled_at);
+    const { data: sameDay } = await admin
+      .from("posting_schedules")
+      .select("id, scheduled_at")
+      .eq("user_id", schedule.user_id)
+      .eq("content_post_id", schedule.content_post_id)
+      .eq("facebook_page_id", schedule.facebook_page_id)
+      .neq("status", "cancelled")
+      .gte("scheduled_at", dayRange.start)
+      .lt("scheduled_at", dayRange.end)
+      .order("scheduled_at", { ascending: true });
+
+    const earliestId = sameDay?.[0]?.id;
+    const publishPage = !groupsForSchedule?.length || earliestId === schedule.id;
+
+    if (publishPage) {
+      const { data: existingPageJob } = await admin
+        .from("posting_jobs")
+        .select("id")
+        .eq("posting_schedule_id", schedule.id)
+        .eq("job_type", "page_publish")
+        .in("status", ["pending", "processing"])
+        .maybeSingle();
+
+      if (!existingPageJob) {
+        await admin.from("posting_jobs").insert({
+          user_id: schedule.user_id,
+          posting_schedule_id: schedule.id,
+          content_post_id: schedule.content_post_id,
+          facebook_account_id: page?.facebook_account_id ?? null,
+          facebook_page_id: schedule.facebook_page_id,
+          job_type: "page_publish",
+          status: "pending",
+        });
+      }
+    }
+
+    for (const group of groupsForSchedule ?? []) {
       const { data: existingGroupJob } = await admin
         .from("posting_jobs")
         .select("id")
@@ -130,10 +148,23 @@ async function completeScheduleIfDone(scheduleId: string) {
     .update({ status: pageFailed ? "failed" : "completed" })
     .eq("id", scheduleId);
 
-  await admin
-    .from("content_posts")
-    .update({ status: pageFailed ? "failed" : "published" })
-    .eq("id", schedule.content_post_id);
+  const { data: remaining } = await admin
+    .from("posting_schedules")
+    .select("id")
+    .eq("content_post_id", schedule.content_post_id)
+    .in("status", ["scheduled", "processing"]);
+
+  if (!remaining || remaining.length === 0) {
+    await admin
+      .from("content_posts")
+      .update({ status: pageFailed ? "failed" : "published" })
+      .eq("id", schedule.content_post_id);
+  } else if (!pageFailed) {
+    await admin
+      .from("content_posts")
+      .update({ status: "scheduled" })
+      .eq("id", schedule.content_post_id);
+  }
 
   if (!pageFailed && schedule.recurrence_rule !== "none") {
     const next = nextOccurrence(new Date(schedule.scheduled_at), schedule.recurrence_rule as RecurrenceRule);
@@ -379,7 +410,7 @@ async function processGroupJob(job: {
   );
 }
 
-export async function processPendingJobs(limit = 20) {
+export async function processPendingJobs(limit = 100) {
   const admin = createAdminClient();
   const now = new Date();
   const staleLock = new Date(now.getTime() - TEMPORARY_LOCK_MS).toISOString();

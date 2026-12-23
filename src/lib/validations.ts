@@ -61,9 +61,12 @@ export const contentSchema = z.object({
 export const scheduleSchema = z.object({
   contentPostId: z.string().uuid("Select content"),
   facebookPageId: z.string().uuid("Select a Facebook Page"),
-  scheduledLocal: z.string().min(1, "Select a date and time"),
-  recurrenceRule: z.enum(["none", "daily", "weekly", "monthly"]),
-  recurrenceEndLocal: z.string().optional(),
+  weekdays: z.array(z.number().int().min(0).max(6)).min(1, "Select at least one day"),
+  batchTimes: z
+    .array(z.string().regex(/^\d{2}:\d{2}$/, "Enter a valid time"))
+    .min(1, "Add at least one posting time")
+    .max(6, "Use up to 6 posting times"),
+  staggerHours: z.number().min(0).max(6),
   groupIds: z.array(z.string().uuid()),
 });
 
