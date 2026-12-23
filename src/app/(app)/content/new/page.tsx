@@ -16,7 +16,7 @@ export default async function NewContentPage() {
     <div>
       <PageHeader
         title="Create content"
-        description="Add the content, image, and Shopee link. Facebook makes the link clickable at the top of the post."
+        description="Add the content, one or more images, and the Shopee link. Facebook makes the link clickable at the top of the post."
       />
       <Card>
         <ContentForm

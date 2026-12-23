@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/field";
 import { EmptyState, PageHeader } from "@/components/ui/page-header";
 import { requireUser } from "@/lib/auth";
+import { parseStoredImages } from "@/lib/images";
 import { formatDate } from "@/lib/utils";
 import type { AffiliateProduct } from "@/types/database";
 
@@ -25,7 +26,7 @@ export default async function ProductsPage({
     <div>
       <PageHeader
         title="Affiliate Products"
-        description="Save the Facebook content, image, and Shopee link. Duplicate affiliate URLs are blocked per account."
+        description="Save the Facebook content, one or more images, and the Shopee link. Duplicate affiliate URLs are blocked per account."
         actions={
           <Link href="/products/new">
             <Button type="button">Add product</Button>
@@ -39,14 +40,20 @@ export default async function ProductsPage({
         </button>
       </form>
       {products.length === 0 ? (
-        <EmptyState title="No products yet" description="Add content, an image, and a Shopee link to start posting." />
+        <EmptyState title="No products yet" description="Add content, images, and a Shopee link to start posting." />
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {products.map((product) => (
+          {products.map((product) => {
+            const images = parseStoredImages(product.image_url);
+            return (
             <Card key={product.id}>
-              {product.image_url ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={product.image_url} alt="" className="mb-4 h-40 w-full rounded-xl object-cover" />
+              {images.length > 0 ? (
+                <div className={`mb-4 grid gap-2 ${images.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
+                  {images.slice(0, 4).map((image) => (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img key={image} src={image} alt="" className="h-40 w-full rounded-xl object-cover" />
+                  ))}
+                </div>
               ) : null}
               <p className="font-medium">{product.description || product.name}</p>
               <a href={product.affiliate_url} className="mt-2 block truncate text-sm text-teal-700" target="_blank" rel="noreferrer">
@@ -57,7 +64,8 @@ export default async function ProductsPage({
                 <ProductActions id={product.id} affiliateUrl={product.affiliate_url} />
               </div>
             </Card>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

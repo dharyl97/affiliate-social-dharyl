@@ -33,7 +33,7 @@ export const productSchema = z.object({
   name: z.string().trim().optional(),
   description: z.string().trim().min(2, "Content is required"),
   affiliateUrl: z.string().trim().url("Enter a valid Shopee affiliate URL"),
-  imageUrl: z.string().trim().url("Upload a product image"),
+  imageUrls: z.array(z.string().trim().url()).min(1, "Upload at least one image").max(10, "Upload up to 10 images"),
   originalPrice: z.string().optional(),
   discountedPrice: z.string().optional(),
   category: z.string().trim().optional(),
@@ -45,7 +45,7 @@ export const contentSchema = z.object({
   productId: z.string().uuid().or(z.literal("")).optional(),
   caption: z.string().trim().min(2, "Content is required"),
   affiliateLink: z.string().trim().url("Enter a valid Shopee affiliate URL"),
-  imageUrl: z.string().trim().url("Upload an image"),
+  imageUrls: z.array(z.string().trim().url()).min(1, "Upload at least one image").max(10, "Upload up to 10 images"),
   facebookPageId: z.string().uuid().or(z.literal("")).optional(),
   groupIds: z.array(z.string().uuid()),
   status: z.enum([

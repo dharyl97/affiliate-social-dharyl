@@ -5,24 +5,31 @@ import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { saveProductAction } from "@/app/actions/products";
+import { ImagePicker, type PickedImage } from "@/components/images/image-picker";
 import { Button } from "@/components/ui/button";
 import { FieldError, Input, Label, Textarea } from "@/components/ui/field";
 import { buildFacebookPostMessage } from "@/lib/facebook/post-format";
+import { parseStoredImages } from "@/lib/images";
 import { productSchema, type ProductInput } from "@/lib/validations";
 import type { AffiliateProduct } from "@/types/database";
+
+function initialImages(product?: AffiliateProduct): PickedImage[] {
+  const urls = parseStoredImages(product?.image_url);
+  const paths = parseStoredImages(product?.image_path);
+  return urls.map((url, index) => ({ url, path: paths[index] ?? "" }));
+}
 
 export function ProductForm({ product }: { product?: AffiliateProduct }) {
   const router = useRouter();
   const [error, setError] = useState<string>();
-  const [imageUrl, setImageUrl] = useState(product?.image_url ?? "");
-  const [imagePath, setImagePath] = useState(product?.image_path ?? "");
+  const [images, setImages] = useState<PickedImage[]>(initialImages(product));
   const form = useForm<ProductInput>({
     resolver: zodResolver(productSchema),
     defaultValues: {
       name: product?.name ?? "",
       description: product?.description ?? "",
       affiliateUrl: product?.affiliate_url ?? "",
-      imageUrl: product?.image_url ?? "",
+      imageUrls: parseStoredImages(product?.image_url),
       status: product?.status ?? "active",
     },
   });
@@ -30,20 +37,6 @@ export function ProductForm({ product }: { product?: AffiliateProduct }) {
   const content = useWatch({ control: form.control, name: "description" }) ?? "";
   const affiliateUrl = useWatch({ control: form.control, name: "affiliateUrl" }) ?? "";
   const previewMessage = buildFacebookPostMessage(content, affiliateUrl);
-
-  async function upload(file: File) {
-    const data = new FormData();
-    data.set("file", file);
-    const response = await fetch("/api/products/upload", { method: "POST", body: data });
-    const json = (await response.json()) as { error?: string; url?: string; path?: string };
-    if (!response.ok || !json.url || !json.path) {
-      setError(json.error ?? "Upload failed");
-      return;
-    }
-    setImageUrl(json.url);
-    setImagePath(json.path);
-    form.setValue("imageUrl", json.url, { shouldValidate: true });
-  }
 
   return (
     <form
@@ -54,8 +47,10 @@ export function ProductForm({ product }: { product?: AffiliateProduct }) {
         if (product?.id) data.set("id", product.id);
         data.set("description", values.description ?? "");
         data.set("affiliateUrl", values.affiliateUrl);
-        data.set("imageUrl", imageUrl);
-        data.set("imagePath", imagePath);
+        images.forEach((image) => {
+          data.append("imageUrls", image.url);
+          data.append("imagePaths", image.path);
+        });
         data.set("status", values.status ?? "active");
         const result = await saveProductAction(data);
         if (result.error) {
@@ -78,16 +73,19 @@ export function ProductForm({ product }: { product?: AffiliateProduct }) {
         </p>
       </div>
       <div>
-        <Label>Image</Label>
-        <Input
-          type="file"
-          accept="image/png,image/jpeg,image/webp,image/gif"
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            if (file) void upload(file);
+        <ImagePicker
+          images={images}
+          onError={setError}
+          onChange={(next) => {
+            setImages(next);
+            form.setValue(
+              "imageUrls",
+              next.map((image) => image.url),
+              { shouldValidate: true },
+            );
           }}
         />
-        <FieldError message={form.formState.errors.imageUrl?.message} />
+        <FieldError message={form.formState.errors.imageUrls?.message} />
       </div>
       <div>
         <Label>Shopee affiliate link</Label>
@@ -99,11 +97,15 @@ export function ProductForm({ product }: { product?: AffiliateProduct }) {
         <p className="mt-3 whitespace-pre-wrap text-sm text-zinc-900">
           {previewMessage || "Your content and Shopee link will appear here."}
         </p>
-        {imageUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={imageUrl} alt="" className="mt-3 max-h-80 w-full rounded-xl object-cover" />
+        {images.length > 0 ? (
+          <div className={`mt-3 grid gap-2 ${images.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
+            {images.map((image) => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img key={image.url} src={image.url} alt="" className="max-h-80 w-full rounded-xl object-cover" />
+            ))}
+          </div>
         ) : (
-          <p className="mt-3 text-sm text-zinc-500">Upload the image that should appear under the link.</p>
+          <p className="mt-3 text-sm text-zinc-500">Upload one or more images to appear under the link.</p>
         )}
       </div>
       {error ? <p className="text-sm text-red-600">{error}</p> : null}

@@ -136,10 +136,14 @@ export async function publishPageFeed(params: {
   pageId: string;
   pageAccessToken: string;
   message: string;
+  attachedMedia?: string[];
 }) {
   const body = new URLSearchParams({
     message: params.message,
     access_token: params.pageAccessToken,
+  });
+  params.attachedMedia?.forEach((mediaId, index) => {
+    body.set(`attached_media[${index}]`, JSON.stringify({ media_fbid: mediaId }));
   });
 
   const { graphVersion } = getMetaConfig();
@@ -149,6 +153,27 @@ export async function publishPageFeed(params: {
     body,
   });
   return parseGraph<{ id: string }>(response);
+}
+
+export async function uploadPagePhoto(params: {
+  pageId: string;
+  pageAccessToken: string;
+  imageUrl: string;
+  published?: boolean;
+}) {
+  const body = new URLSearchParams({
+    url: params.imageUrl,
+    published: params.published === false ? "false" : "true",
+    access_token: params.pageAccessToken,
+  });
+
+  const { graphVersion } = getMetaConfig();
+  const response = await fetch(`https://graph.facebook.com/${graphVersion}/${params.pageId}/photos`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body,
+  });
+  return parseGraph<{ id: string; post_id?: string }>(response);
 }
 
 export async function publishPagePhoto(params: {
@@ -171,4 +196,38 @@ export async function publishPagePhoto(params: {
     body,
   });
   return parseGraph<{ id: string; post_id?: string }>(response);
+}
+
+export async function publishPagePhotos(params: {
+  pageId: string;
+  pageAccessToken: string;
+  imageUrls: string[];
+  caption: string;
+}) {
+  if (params.imageUrls.length === 1) {
+    return publishPagePhoto({
+      pageId: params.pageId,
+      pageAccessToken: params.pageAccessToken,
+      imageUrl: params.imageUrls[0],
+      caption: params.caption,
+    });
+  }
+
+  const uploaded = [];
+  for (const imageUrl of params.imageUrls) {
+    const photo = await uploadPagePhoto({
+      pageId: params.pageId,
+      pageAccessToken: params.pageAccessToken,
+      imageUrl,
+      published: false,
+    });
+    uploaded.push(photo.id);
+  }
+
+  return publishPageFeed({
+    pageId: params.pageId,
+    pageAccessToken: params.pageAccessToken,
+    message: params.caption,
+    attachedMedia: uploaded,
+  });
 }

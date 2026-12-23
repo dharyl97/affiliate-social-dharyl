@@ -1,8 +1,9 @@
 import { addDays, addMonths, addWeeks } from "date-fns";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { decryptSecret } from "@/lib/crypto";
-import { FacebookGraphError, publishPageFeed, publishPagePhoto } from "@/lib/facebook/graph";
+import { FacebookGraphError, publishPageFeed, publishPagePhotos } from "@/lib/facebook/graph";
 import { buildFacebookPostMessage } from "@/lib/facebook/post-format";
+import { parseStoredImages } from "@/lib/images";
 import type { RecurrenceRule } from "@/types/database";
 
 const TEMPORARY_LOCK_MS = 5 * 60 * 1000;
@@ -261,13 +262,14 @@ async function processPageJob(job: {
 
   const message = buildFacebookPostMessage(content.caption, content.affiliate_link) || content.title;
   const pageAccessToken = decryptSecret(credentials.page_access_token_encrypted);
+  const imageUrls = parseStoredImages(content.image_url);
 
   try {
-    const result = content.image_url
-      ? await publishPagePhoto({
+    const result = imageUrls.length > 0
+      ? await publishPagePhotos({
           pageId: page.page_id,
           pageAccessToken,
-          imageUrl: content.image_url,
+          imageUrls,
           caption: message,
         })
       : await publishPageFeed({
@@ -361,6 +363,7 @@ async function processGroupJob(job: {
       group_url: group?.url ?? null,
       caption: buildFacebookPostMessage(content?.caption, content?.affiliate_link) || content?.title || null,
       image_url: content?.image_url ?? null,
+      image_urls: parseStoredImages(content?.image_url),
     },
     status: "manual_required",
     error_message: null,

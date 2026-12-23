@@ -3,14 +3,17 @@
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { titleFromContent } from "@/lib/facebook/post-format";
+import { parseStoredImages, serializeStoredImages } from "@/lib/images";
 import { productSchema } from "@/lib/validations";
 
 export async function saveProductAction(formData: FormData) {
   const { supabase, userId } = await requireUser();
+  const imageUrls = formData.getAll("imageUrls").map(String).filter(Boolean);
+  const imagePaths = formData.getAll("imagePaths").map(String);
   const parsed = productSchema.safeParse({
     description: formData.get("description") || "",
     affiliateUrl: formData.get("affiliateUrl"),
-    imageUrl: formData.get("imageUrl") || "",
+    imageUrls,
     status: formData.get("status") || "active",
   });
 
@@ -23,8 +26,8 @@ export async function saveProductAction(formData: FormData) {
     name: titleFromContent(parsed.data.description),
     description: parsed.data.description,
     affiliate_url: parsed.data.affiliateUrl,
-    image_url: parsed.data.imageUrl,
-    image_path: String(formData.get("imagePath") || "") || null,
+    image_url: serializeStoredImages(parsed.data.imageUrls),
+    image_path: serializeStoredImages(imagePaths.filter(Boolean)),
     status: parsed.data.status ?? "active",
   };
 
@@ -53,8 +56,9 @@ export async function deleteProductAction(id: string) {
     .eq("user_id", userId)
     .maybeSingle();
 
-  if (product?.image_path) {
-    await supabase.storage.from("product-images").remove([product.image_path]);
+  const imagePaths = parseStoredImages(product?.image_path);
+  if (imagePaths.length > 0) {
+    await supabase.storage.from("product-images").remove(imagePaths);
   }
 
   const { error } = await supabase.from("affiliate_products").delete().eq("id", id).eq("user_id", userId);

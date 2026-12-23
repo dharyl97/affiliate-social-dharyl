@@ -5,11 +5,17 @@ import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { saveContentAction } from "@/app/actions/content";
+import { ImagePicker, type PickedImage } from "@/components/images/image-picker";
 import { Button } from "@/components/ui/button";
 import { FieldError, Input, Label, Select, Textarea } from "@/components/ui/field";
 import { buildFacebookPostMessage, titleFromContent } from "@/lib/facebook/post-format";
+import { parseStoredImages } from "@/lib/images";
 import { contentSchema, type ContentInput } from "@/lib/validations";
 import type { AffiliateProduct, ContentPost, FacebookGroup, FacebookPage } from "@/types/database";
+
+function imagesFromUrls(urls: string[]): PickedImage[] {
+  return urls.map((url) => ({ url, path: "" }));
+}
 
 export function ContentForm({
   content,
@@ -26,7 +32,7 @@ export function ContentForm({
 }) {
   const router = useRouter();
   const [error, setError] = useState<string>();
-  const [imageUrl, setImageUrl] = useState(content?.image_url ?? "");
+  const [images, setImages] = useState<PickedImage[]>(imagesFromUrls(parseStoredImages(content?.image_url)));
   const form = useForm<ContentInput>({
     resolver: zodResolver(contentSchema),
     defaultValues: {
@@ -34,7 +40,7 @@ export function ContentForm({
       productId: content?.product_id ?? "",
       caption: content?.caption ?? "",
       affiliateLink: content?.affiliate_link ?? "",
-      imageUrl: content?.image_url ?? "",
+      imageUrls: parseStoredImages(content?.image_url),
       facebookPageId: content?.facebook_page_id ?? "",
       groupIds: selectedGroupIds,
       status: content?.status ?? "approved",
@@ -46,17 +52,13 @@ export function ContentForm({
   const selectedGroups = useWatch({ control: form.control, name: "groupIds" }) ?? [];
   const previewMessage = buildFacebookPostMessage(caption, affiliateLink);
 
-  async function upload(file: File) {
-    const data = new FormData();
-    data.set("file", file);
-    const response = await fetch("/api/products/upload", { method: "POST", body: data });
-    const json = (await response.json()) as { error?: string; url?: string; path?: string };
-    if (!response.ok || !json.url) {
-      setError(json.error ?? "Upload failed");
-      return;
-    }
-    setImageUrl(json.url);
-    form.setValue("imageUrl", json.url, { shouldValidate: true });
+  function setPickedImages(next: PickedImage[]) {
+    setImages(next);
+    form.setValue(
+      "imageUrls",
+      next.map((image) => image.url),
+      { shouldValidate: true },
+    );
   }
 
   return (
@@ -70,7 +72,7 @@ export function ContentForm({
         data.set("productId", values.productId ?? "");
         data.set("caption", values.caption ?? "");
         data.set("affiliateLink", values.affiliateLink ?? "");
-        data.set("imageUrl", imageUrl);
+        images.forEach((image) => data.append("imageUrls", image.url));
         data.set("facebookPageId", values.facebookPageId ?? "");
         data.set("status", content?.status ?? "approved");
         values.groupIds.forEach((id) => data.append("groupIds", id));
@@ -94,8 +96,7 @@ export function ContentForm({
               if (product) {
                 form.setValue("caption", product.description || product.name);
                 form.setValue("affiliateLink", product.affiliate_url);
-                form.setValue("imageUrl", product.image_url ?? "");
-                setImageUrl(product.image_url ?? "");
+                setPickedImages(imagesFromUrls(parseStoredImages(product.image_url)));
               }
             }}
           >
@@ -120,16 +121,8 @@ export function ContentForm({
         </p>
       </div>
       <div>
-        <Label>Image</Label>
-        <Input
-          type="file"
-          accept="image/png,image/jpeg,image/webp,image/gif"
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            if (file) void upload(file);
-          }}
-        />
-        <FieldError message={form.formState.errors.imageUrl?.message} />
+        <ImagePicker images={images} onChange={setPickedImages} onError={setError} />
+        <FieldError message={form.formState.errors.imageUrls?.message} />
       </div>
       <div>
         <Label>Shopee affiliate link</Label>
@@ -177,11 +170,15 @@ export function ContentForm({
         <p className="mt-3 whitespace-pre-wrap text-sm text-zinc-900">
           {previewMessage || "Your content and Shopee link will appear here."}
         </p>
-        {imageUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={imageUrl} alt="" className="mt-3 max-h-80 w-full rounded-xl object-cover" />
+        {images.length > 0 ? (
+          <div className={`mt-3 grid gap-2 ${images.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
+            {images.map((image) => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img key={image.url} src={image.url} alt="" className="max-h-80 w-full rounded-xl object-cover" />
+            ))}
+          </div>
         ) : (
-          <p className="mt-3 text-sm text-zinc-500">Upload the image that should appear under the link.</p>
+          <p className="mt-3 text-sm text-zinc-500">Upload one or more images to appear under the link.</p>
         )}
       </div>
       {error ? <p className="text-sm text-red-600">{error}</p> : null}

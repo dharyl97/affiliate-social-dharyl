@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { titleFromContent } from "@/lib/facebook/post-format";
+import { serializeStoredImages } from "@/lib/images";
 import { contentSchema } from "@/lib/validations";
 
 export async function saveContentAction(formData: FormData) {
@@ -13,7 +14,7 @@ export async function saveContentAction(formData: FormData) {
     productId: formData.get("productId") || "",
     caption: formData.get("caption") || "",
     affiliateLink: formData.get("affiliateLink") || "",
-    imageUrl: formData.get("imageUrl") || "",
+    imageUrls: formData.getAll("imageUrls").map(String).filter(Boolean),
     facebookPageId: formData.get("facebookPageId") || "",
     groupIds,
     status: formData.get("status") || "approved",
@@ -29,7 +30,7 @@ export async function saveContentAction(formData: FormData) {
     product_id: parsed.data.productId || null,
     caption: parsed.data.caption || null,
     affiliate_link: parsed.data.affiliateLink || null,
-    image_url: parsed.data.imageUrl || null,
+    image_url: serializeStoredImages(parsed.data.imageUrls),
     facebook_page_id: parsed.data.facebookPageId || null,
     status: parsed.data.status,
   };

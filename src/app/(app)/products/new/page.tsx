@@ -7,7 +7,7 @@ export default function NewProductPage() {
     <div>
       <PageHeader
         title="Add product"
-        description="Add the Facebook content, image, and Shopee link. The link in the caption is what people tap."
+        description="Add the Facebook content, one or more images, and the Shopee link. The link in the caption is what people tap."
       />
       <Card>
         <ProductForm />
