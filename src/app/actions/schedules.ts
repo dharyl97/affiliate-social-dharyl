@@ -163,6 +163,54 @@ export async function cancelScheduleAction(id: string) {
   return { success: true };
 }
 
+export async function cancelUpcomingSchedulesAction(contentPostId: string, facebookPageId: string) {
+  const { supabase, userId } = await requireUser();
+  const { data: rows, error: loadError } = await supabase
+    .from("posting_schedules")
+    .select("id")
+    .eq("user_id", userId)
+    .eq("content_post_id", contentPostId)
+    .eq("facebook_page_id", facebookPageId)
+    .in("status", ["scheduled", "failed"]);
+
+  if (loadError) return { error: loadError.message };
+  const ids = (rows ?? []).map((row) => row.id);
+  if (ids.length === 0) return { error: "No upcoming schedules to cancel." };
+
+  const { error } = await supabase
+    .from("posting_schedules")
+    .update({ status: "cancelled" })
+    .eq("user_id", userId)
+    .in("id", ids);
+  if (error) return { error: error.message };
+
+  await supabase
+    .from("posting_jobs")
+    .update({ status: "failed", last_error: "Schedule cancelled" })
+    .eq("user_id", userId)
+    .in("posting_schedule_id", ids)
+    .in("status", ["pending", "processing"]);
+
+  const { data: remaining } = await supabase
+    .from("posting_schedules")
+    .select("id")
+    .eq("content_post_id", contentPostId)
+    .eq("user_id", userId)
+    .in("status", ["scheduled", "processing"]);
+
+  if (!remaining || remaining.length === 0) {
+    await supabase
+      .from("content_posts")
+      .update({ status: "approved" })
+      .eq("id", contentPostId)
+      .eq("user_id", userId);
+  }
+
+  revalidatePath("/schedules");
+  revalidatePath("/dashboard");
+  return { success: true, cancelled: ids.length };
+}
+
 export async function processQueueAction() {
   await requireUser();
   const result = await runScheduler();

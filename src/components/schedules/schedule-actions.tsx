@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { cancelScheduleAction, processQueueAction } from "@/app/actions/schedules";
+import { cancelScheduleAction, cancelUpcomingSchedulesAction, processQueueAction } from "@/app/actions/schedules";
 import { Button } from "@/components/ui/button";
 
 export function CancelScheduleButton({ id }: { id: string }) {
@@ -17,6 +17,29 @@ export function CancelScheduleButton({ id }: { id: string }) {
       }}
     >
       Cancel
+    </Button>
+  );
+}
+
+export function CancelUpcomingButton({
+  contentPostId,
+  facebookPageId,
+}: {
+  contentPostId: string;
+  facebookPageId: string;
+}) {
+  const router = useRouter();
+  return (
+    <Button
+      type="button"
+      size="sm"
+      variant="danger"
+      onClick={async () => {
+        await cancelUpcomingSchedulesAction(contentPostId, facebookPageId);
+        router.refresh();
+      }}
+    >
+      Cancel upcoming
     </Button>
   );
 }

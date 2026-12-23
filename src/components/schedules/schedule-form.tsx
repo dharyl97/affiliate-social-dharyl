@@ -31,7 +31,7 @@ export function ScheduleForm({
 }: {
   schedule?: PostingSchedule;
   products: AffiliateProduct[];
-  pages: FacebookPage[];
+  pages: Array<FacebookPage & { accountName?: string }>;
   groups: FacebookGroup[];
   selectedGroupIds: string[];
   selectedProductId?: string;
@@ -100,7 +100,7 @@ export function ScheduleForm({
           <option value="">Select a Page</option>
           {pages.filter((page) => page.is_enabled).map((page) => (
             <option key={page.id} value={page.id}>
-              {page.name}
+              {page.accountName ? `${page.name} · ${page.accountName}` : page.name}
             </option>
           ))}
         </Select>
