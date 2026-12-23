@@ -6,7 +6,7 @@ import { Card } from "@/components/ui/card";
 import { EmptyState, PageHeader } from "@/components/ui/page-header";
 import { requireUser } from "@/lib/auth";
 import { formatDateTime, isoToManilaLocalInput } from "@/lib/utils";
-import type { ContentPost, FacebookGroup, FacebookPage, PostingSchedule } from "@/types/database";
+import type { AffiliateProduct, FacebookGroup, FacebookPage, PostingSchedule } from "@/types/database";
 
 function startOfWeek(date: Date) {
   const copy = new Date(date);
@@ -19,19 +19,19 @@ function startOfWeek(date: Date) {
 export default async function SchedulesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string }>;
+  searchParams: Promise<{ view?: string; product?: string }>;
 }) {
   const { supabase, userId } = await requireUser();
   const params = await searchParams;
   const view = params.view === "week" ? "week" : params.view === "day" ? "day" : "calendar";
 
-  const [{ data: schedules }, { data: contents }, { data: pages }, { data: groups }] = await Promise.all([
+  const [{ data: schedules }, { data: products }, { data: pages }, { data: groups }] = await Promise.all([
     supabase
       .from("posting_schedules")
       .select("*, content_posts(title), facebook_pages(name)")
       .eq("user_id", userId)
       .order("scheduled_at", { ascending: true }),
-    supabase.from("content_posts").select("*").eq("user_id", userId).in("status", ["approved", "scheduled"]),
+    supabase.from("affiliate_products").select("*").eq("user_id", userId).eq("status", "active").order("created_at", { ascending: false }),
     supabase.from("facebook_pages").select("*").eq("user_id", userId),
     supabase.from("facebook_groups").select("*").eq("user_id", userId),
   ]);
@@ -52,7 +52,7 @@ export default async function SchedulesPage({
     <div>
       <PageHeader
         title="Schedules"
-        description="Pick weekdays and posting times. Groups are split into batches so share tasks do not all arrive at once."
+        description="Pick a product, weekdays, and posting times. Groups are split into batches so share tasks do not all arrive at once."
         actions={
           <>
             <Link href="/schedules?view=calendar" className="rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm">
@@ -72,10 +72,11 @@ export default async function SchedulesPage({
       <Card className="mb-6">
         <h2 className="mb-4 text-base font-semibold">Create schedule</h2>
         <ScheduleForm
-          contents={(contents ?? []) as ContentPost[]}
+          products={(products ?? []) as AffiliateProduct[]}
           pages={(pages ?? []) as FacebookPage[]}
           groups={(groups ?? []) as FacebookGroup[]}
           selectedGroupIds={[]}
+          selectedProductId={params.product}
         />
       </Card>
 
@@ -104,7 +105,7 @@ export default async function SchedulesPage({
       </div>
 
       {rows.length === 0 ? (
-        <EmptyState title="No schedules yet" description="Approve content, then create a schedule for a Page." />
+        <EmptyState title="No schedules yet" description="Add a product, then create a schedule for a Page." />
       ) : (
         <div className="grid gap-3">
           {rows.map((row) => (

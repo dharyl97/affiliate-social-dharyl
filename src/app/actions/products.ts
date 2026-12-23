@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { titleFromContent } from "@/lib/facebook/post-format";
 import { parseStoredImages, serializeStoredImages } from "@/lib/images";
+import { syncContentFromProduct } from "@/lib/scheduler/from-product";
 import { productSchema } from "@/lib/validations";
 
 export async function saveProductAction(formData: FormData) {
@@ -42,7 +43,17 @@ export async function saveProductAction(formData: FormData) {
     return { error: error.message };
   }
 
+  if (id) {
+    const syncError = await syncContentFromProduct(supabase, userId, id, {
+      caption: parsed.data.description,
+      affiliateUrl: parsed.data.affiliateUrl,
+      imageUrl: payload.image_url,
+    });
+    if (syncError) return { error: syncError.message };
+  }
+
   revalidatePath("/products");
+  revalidatePath("/schedules");
   revalidatePath("/dashboard");
   return { success: true };
 }

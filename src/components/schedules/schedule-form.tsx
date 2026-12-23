@@ -15,27 +15,33 @@ import {
   manilaWeekday,
 } from "@/lib/scheduler/weekly";
 import { scheduleSchema, type ScheduleInput } from "@/lib/validations";
-import type { ContentPost, FacebookGroup, FacebookPage, PostingSchedule } from "@/types/database";
+import type { AffiliateProduct, FacebookGroup, FacebookPage, PostingSchedule } from "@/types/database";
+
+function productLabel(product: AffiliateProduct) {
+  return product.description || product.name;
+}
 
 export function ScheduleForm({
   schedule,
-  contents,
+  products,
   pages,
   groups,
   selectedGroupIds,
+  selectedProductId,
 }: {
   schedule?: PostingSchedule;
-  contents: ContentPost[];
+  products: AffiliateProduct[];
   pages: FacebookPage[];
   groups: FacebookGroup[];
   selectedGroupIds: string[];
+  selectedProductId?: string;
 }) {
   const router = useRouter();
   const [error, setError] = useState<string>();
   const form = useForm<ScheduleInput>({
     resolver: zodResolver(scheduleSchema),
     defaultValues: {
-      contentPostId: schedule?.content_post_id ?? "",
+      productId: selectedProductId ?? "",
       facebookPageId: schedule?.facebook_page_id ?? "",
       weekdays: schedule ? [manilaWeekday(schedule.scheduled_at)] : [],
       batchTimes: schedule ? [manilaTime(schedule.scheduled_at)] : DEFAULT_BATCH_TIMES,
@@ -59,7 +65,7 @@ export function ScheduleForm({
         setError(undefined);
         const data = new FormData();
         if (schedule?.id) data.set("id", schedule.id);
-        data.set("contentPostId", values.contentPostId);
+        data.set("productId", values.productId);
         data.set("facebookPageId", values.facebookPageId);
         values.weekdays.forEach((day) => data.append("weekdays", String(day)));
         values.batchTimes.forEach((time) => data.append("batchTimes", time));
@@ -74,16 +80,19 @@ export function ScheduleForm({
       })}
     >
       <div>
-        <Label>Approved content</Label>
-        <Select {...form.register("contentPostId")}>
-          <option value="">Select content</option>
-          {contents.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.title}
+        <Label>Product</Label>
+        <Select {...form.register("productId")}>
+          <option value="">Select a product</option>
+          {products.map((product) => (
+            <option key={product.id} value={product.id}>
+              {productLabel(product)}
             </option>
           ))}
         </Select>
-        <FieldError message={form.formState.errors.contentPostId?.message} />
+        <FieldError message={form.formState.errors.productId?.message} />
+        {products.length === 0 ? (
+          <p className="mt-1 text-xs text-zinc-500">Add a product first. The product already has the content, images, and Shopee link.</p>
+        ) : null}
       </div>
       <div>
         <Label>Facebook Page</Label>

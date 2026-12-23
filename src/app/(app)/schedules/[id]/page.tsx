@@ -3,15 +3,15 @@ import { ScheduleForm } from "@/components/schedules/schedule-form";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { requireUser } from "@/lib/auth";
-import type { ContentPost, FacebookGroup, FacebookPage, PostingSchedule } from "@/types/database";
+import type { AffiliateProduct, FacebookGroup, FacebookPage, PostingSchedule } from "@/types/database";
 
 export default async function EditSchedulePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { supabase, userId } = await requireUser();
-  const [{ data: schedule }, { data: contents }, { data: pages }, { data: groups }, { data: selected }] =
+  const [{ data: schedule }, { data: products }, { data: pages }, { data: groups }, { data: selected }] =
     await Promise.all([
       supabase.from("posting_schedules").select("*").eq("id", id).eq("user_id", userId).maybeSingle(),
-      supabase.from("content_posts").select("*").eq("user_id", userId).in("status", ["approved", "scheduled"]),
+      supabase.from("affiliate_products").select("*").eq("user_id", userId).eq("status", "active").order("created_at", { ascending: false }),
       supabase.from("facebook_pages").select("*").eq("user_id", userId),
       supabase.from("facebook_groups").select("*").eq("user_id", userId),
       supabase.from("posting_schedule_groups").select("facebook_group_id").eq("posting_schedule_id", id),
@@ -19,17 +19,24 @@ export default async function EditSchedulePage({ params }: { params: Promise<{ i
 
   if (!schedule) notFound();
   const row = schedule as PostingSchedule;
+  const { data: content } = await supabase
+    .from("content_posts")
+    .select("product_id")
+    .eq("id", row.content_post_id)
+    .eq("user_id", userId)
+    .maybeSingle();
 
   return (
     <div>
-      <PageHeader title="Edit schedule" description="Update the Page, weekday, time, or intended Groups." />
+      <PageHeader title="Edit schedule" description="Update the product, Page, weekday, time, or intended Groups." />
       <Card>
         <ScheduleForm
           schedule={row}
-          contents={(contents ?? []) as ContentPost[]}
+          products={(products ?? []) as AffiliateProduct[]}
           pages={(pages ?? []) as FacebookPage[]}
           groups={(groups ?? []) as FacebookGroup[]}
           selectedGroupIds={(selected ?? []).map((item) => item.facebook_group_id)}
+          selectedProductId={content?.product_id ?? ""}
         />
       </Card>
     </div>

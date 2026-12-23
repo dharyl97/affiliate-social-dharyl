@@ -23,6 +23,11 @@ export function ProductActions({ id, affiliateUrl }: { id: string; affiliateUrl:
       >
         {copied ? "Copied" : "Copy link"}
       </Button>
+      <Link href={`/schedules?product=${id}`}>
+        <Button type="button" size="sm" variant="secondary">
+          Schedule
+        </Button>
+      </Link>
       <Link href={`/products/${id}`}>
         <Button type="button" size="sm" variant="secondary">
           Edit

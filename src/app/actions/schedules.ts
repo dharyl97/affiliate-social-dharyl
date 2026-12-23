@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
+import { ensureContentFromProduct } from "@/lib/scheduler/from-product";
 import { nextManilaOccurrence, planWeeklySchedules } from "@/lib/scheduler/weekly";
 import { runScheduler } from "@/lib/scheduler/queue";
 import { scheduleSchema } from "@/lib/validations";
@@ -26,7 +27,7 @@ async function insertScheduleGroups(
 export async function saveScheduleAction(formData: FormData) {
   const { supabase, userId } = await requireUser();
   const parsed = scheduleSchema.safeParse({
-    contentPostId: formData.get("contentPostId"),
+    productId: formData.get("productId"),
     facebookPageId: formData.get("facebookPageId"),
     weekdays: formData.getAll("weekdays").map(Number),
     batchTimes: formData.getAll("batchTimes").map(String).filter(Boolean).map((time) => time.slice(0, 5)),
@@ -38,17 +39,14 @@ export async function saveScheduleAction(formData: FormData) {
     return { error: parsed.error.issues[0]?.message ?? "Invalid schedule details" };
   }
 
-  const { data: content } = await supabase
-    .from("content_posts")
-    .select("id, status")
-    .eq("id", parsed.data.contentPostId)
-    .eq("user_id", userId)
-    .single();
-
-  if (!content) return { error: "Content was not found" };
-  if (!["approved", "scheduled"].includes(content.status)) {
-    return { error: "Only approved content can be scheduled." };
-  }
+  const prepared = await ensureContentFromProduct(
+    supabase,
+    userId,
+    parsed.data.productId,
+    parsed.data.facebookPageId,
+  );
+  if ("error" in prepared) return { error: prepared.error };
+  const contentPostId = prepared.id;
 
   const id = String(formData.get("id") ?? "");
 
@@ -57,7 +55,7 @@ export async function saveScheduleAction(formData: FormData) {
     const { error } = await supabase
       .from("posting_schedules")
       .update({
-        content_post_id: parsed.data.contentPostId,
+        content_post_id: contentPostId,
         facebook_page_id: parsed.data.facebookPageId,
         scheduled_at: scheduledAt,
         timezone: "Asia/Manila",
@@ -68,7 +66,7 @@ export async function saveScheduleAction(formData: FormData) {
       .eq("user_id", userId)
       .in("status", ["scheduled", "failed"]);
     if (error) {
-      if (error.code === "23505") return { error: "A schedule already exists for this content, Page, and time." };
+      if (error.code === "23505") return { error: "A schedule already exists for this product, Page, and time." };
       return { error: error.message };
     }
     await supabase.from("posting_schedule_groups").delete().eq("posting_schedule_id", id).eq("user_id", userId);
@@ -87,7 +85,7 @@ export async function saveScheduleAction(formData: FormData) {
         .from("posting_schedules")
         .insert({
           user_id: userId,
-          content_post_id: parsed.data.contentPostId,
+          content_post_id: contentPostId,
           facebook_page_id: parsed.data.facebookPageId,
           scheduled_at: slot.scheduledAt,
           timezone: "Asia/Manila",
@@ -97,7 +95,7 @@ export async function saveScheduleAction(formData: FormData) {
         .select("id")
         .single();
       if (error || !data) {
-        if (error?.code === "23505") return { error: "A schedule already exists for this content, Page, and time." };
+        if (error?.code === "23505") return { error: "A schedule already exists for this product, Page, and time." };
         return { error: error?.message ?? "Unable to create schedule" };
       }
       const groupError = await insertScheduleGroups(supabase, userId, data.id, slot.groupIds);
@@ -108,12 +106,12 @@ export async function saveScheduleAction(formData: FormData) {
   await supabase
     .from("content_posts")
     .update({ status: "scheduled", facebook_page_id: parsed.data.facebookPageId })
-    .eq("id", parsed.data.contentPostId)
+    .eq("id", contentPostId)
     .eq("user_id", userId);
 
   revalidatePath("/schedules");
   revalidatePath("/dashboard");
-  revalidatePath("/content");
+  revalidatePath("/products");
   return { success: true };
 }
 

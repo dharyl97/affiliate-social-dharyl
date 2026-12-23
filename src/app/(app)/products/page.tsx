@@ -26,7 +26,7 @@ export default async function ProductsPage({
     <div>
       <PageHeader
         title="Affiliate Products"
-        description="Save the Facebook content, one or more images, and the Shopee link. Duplicate affiliate URLs are blocked per account."
+        description="Save the Facebook content, one or more images, and the Shopee link. Schedule the product directly after saving."
         actions={
           <Link href="/products/new">
             <Button type="button">Add product</Button>

@@ -59,7 +59,7 @@ export const contentSchema = z.object({
 });
 
 export const scheduleSchema = z.object({
-  contentPostId: z.string().uuid("Select content"),
+  productId: z.string().uuid("Select a product"),
   facebookPageId: z.string().uuid("Select a Facebook Page"),
   weekdays: z.array(z.number().int().min(0).max(6)).min(1, "Select at least one day"),
   batchTimes: z

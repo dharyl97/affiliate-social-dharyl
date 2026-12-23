@@ -1,7 +1,6 @@
 import {
   Bell,
   CalendarClock,
-  FileText,
   LayoutDashboard,
   Logs,
   Package,
@@ -17,7 +16,6 @@ export const NAV_ITEMS = [
   { href: "/pages", label: "Facebook Pages", icon: Flag },
   { href: "/groups", label: "Facebook Groups", icon: Share2 },
   { href: "/products", label: "Products", icon: Package },
-  { href: "/content", label: "Content", icon: FileText },
   { href: "/schedules", label: "Schedules", icon: CalendarClock },
   { href: "/logs", label: "Publishing Logs", icon: Logs },
   { href: "/notifications", label: "Notifications", icon: Bell },
