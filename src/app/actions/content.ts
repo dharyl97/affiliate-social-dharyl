@@ -2,20 +2,21 @@
 
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
+import { titleFromContent } from "@/lib/facebook/post-format";
 import { contentSchema } from "@/lib/validations";
 
 export async function saveContentAction(formData: FormData) {
   const { supabase, userId } = await requireUser();
   const groupIds = formData.getAll("groupIds").map(String).filter(Boolean);
   const parsed = contentSchema.safeParse({
-    title: formData.get("title"),
+    title: formData.get("title") || undefined,
     productId: formData.get("productId") || "",
-    caption: formData.get("caption") || undefined,
+    caption: formData.get("caption") || "",
     affiliateLink: formData.get("affiliateLink") || "",
     imageUrl: formData.get("imageUrl") || "",
     facebookPageId: formData.get("facebookPageId") || "",
     groupIds,
-    status: formData.get("status") || "draft",
+    status: formData.get("status") || "approved",
   });
 
   if (!parsed.success) {
@@ -24,7 +25,7 @@ export async function saveContentAction(formData: FormData) {
 
   const payload = {
     user_id: userId,
-    title: parsed.data.title,
+    title: parsed.data.title || titleFromContent(parsed.data.caption),
     product_id: parsed.data.productId || null,
     caption: parsed.data.caption || null,
     affiliate_link: parsed.data.affiliateLink || null,

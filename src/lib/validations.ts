@@ -1,12 +1,5 @@
 import { z } from "zod";
 
-const optionalUrl = z
-  .string()
-  .trim()
-  .url("Enter a valid URL")
-  .or(z.literal(""))
-  .optional();
-
 export const loginSchema = z.object({
   email: z.email("Enter a valid email"),
   password: z.string().min(8, "Password must be at least 8 characters"),
@@ -37,22 +30,22 @@ export const groupSchema = z.object({
 });
 
 export const productSchema = z.object({
-  name: z.string().trim().min(2, "Product name is required"),
-  description: z.string().trim().optional(),
+  name: z.string().trim().optional(),
+  description: z.string().trim().min(2, "Content is required"),
   affiliateUrl: z.string().trim().url("Enter a valid Shopee affiliate URL"),
-  imageUrl: optionalUrl,
+  imageUrl: z.string().trim().url("Upload a product image"),
   originalPrice: z.string().optional(),
   discountedPrice: z.string().optional(),
   category: z.string().trim().optional(),
-  status: z.enum(["active", "inactive", "archived"]),
+  status: z.enum(["active", "inactive", "archived"]).optional(),
 });
 
 export const contentSchema = z.object({
-  title: z.string().trim().min(2, "Title is required"),
+  title: z.string().trim().optional(),
   productId: z.string().uuid().or(z.literal("")).optional(),
-  caption: z.string().trim().optional(),
-  affiliateLink: optionalUrl,
-  imageUrl: optionalUrl,
+  caption: z.string().trim().min(2, "Content is required"),
+  affiliateLink: z.string().trim().url("Enter a valid Shopee affiliate URL"),
+  imageUrl: z.string().trim().url("Upload an image"),
   facebookPageId: z.string().uuid().or(z.literal("")).optional(),
   groupIds: z.array(z.string().uuid()),
   status: z.enum([

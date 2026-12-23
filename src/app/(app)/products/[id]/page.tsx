@@ -19,7 +19,7 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
 
   return (
     <div>
-      <PageHeader title="Edit product" description="Update pricing, image, or affiliate URL." />
+      <PageHeader title="Edit product" description="Update the content, image, or Shopee link." />
       <Card>
         <ProductForm product={data as AffiliateProduct} />
       </Card>

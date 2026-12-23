@@ -27,7 +27,7 @@ export default async function ContentPage() {
     <div>
       <PageHeader
         title="Content"
-        description="Draft, approve, and prepare posts for a Facebook Page. Group selections are stored for manual sharing."
+        description="Create a post from content, an image, and a Shopee link. Group selections are stored for manual sharing."
         actions={
           <Link href="/content/new">
             <Button type="button">Create content</Button>
@@ -35,7 +35,7 @@ export default async function ContentPage() {
         }
       />
       {posts.length === 0 ? (
-        <EmptyState title="No content yet" description="Create a draft from a product and Page." />
+        <EmptyState title="No content yet" description="Create a post with content, an image, a Shopee link, and a Page." />
       ) : (
         <div className="grid gap-4">
           {posts.map((post) => (

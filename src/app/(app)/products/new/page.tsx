@@ -5,7 +5,10 @@ import { PageHeader } from "@/components/ui/page-header";
 export default function NewProductPage() {
   return (
     <div>
-      <PageHeader title="Add product" description="Upload an image to Supabase Storage or leave it empty." />
+      <PageHeader
+        title="Add product"
+        description="Add the Facebook content, image, and Shopee link. The link in the caption is what people tap."
+      />
       <Card>
         <ProductForm />
       </Card>

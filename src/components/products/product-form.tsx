@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { saveProductAction } from "@/app/actions/products";
 import { Button } from "@/components/ui/button";
-import { FieldError, Input, Label, Select, Textarea } from "@/components/ui/field";
+import { FieldError, Input, Label, Textarea } from "@/components/ui/field";
+import { buildFacebookPostMessage } from "@/lib/facebook/post-format";
 import { productSchema, type ProductInput } from "@/lib/validations";
 import type { AffiliateProduct } from "@/types/database";
 
@@ -22,12 +23,13 @@ export function ProductForm({ product }: { product?: AffiliateProduct }) {
       description: product?.description ?? "",
       affiliateUrl: product?.affiliate_url ?? "",
       imageUrl: product?.image_url ?? "",
-      originalPrice: product?.original_price?.toString() ?? "",
-      discountedPrice: product?.discounted_price?.toString() ?? "",
-      category: product?.category ?? "",
       status: product?.status ?? "active",
     },
   });
+
+  const content = useWatch({ control: form.control, name: "description" }) ?? "";
+  const affiliateUrl = useWatch({ control: form.control, name: "affiliateUrl" }) ?? "";
+  const previewMessage = buildFacebookPostMessage(content, affiliateUrl);
 
   async function upload(file: File) {
     const data = new FormData();
@@ -40,25 +42,21 @@ export function ProductForm({ product }: { product?: AffiliateProduct }) {
     }
     setImageUrl(json.url);
     setImagePath(json.path);
-    form.setValue("imageUrl", json.url);
+    form.setValue("imageUrl", json.url, { shouldValidate: true });
   }
 
   return (
     <form
-      className="grid gap-4 md:grid-cols-2"
+      className="grid gap-4"
       onSubmit={form.handleSubmit(async (values) => {
         setError(undefined);
         const data = new FormData();
         if (product?.id) data.set("id", product.id);
-        data.set("name", values.name);
         data.set("description", values.description ?? "");
         data.set("affiliateUrl", values.affiliateUrl);
         data.set("imageUrl", imageUrl);
         data.set("imagePath", imagePath);
-        data.set("originalPrice", values.originalPrice ?? "");
-        data.set("discountedPrice", values.discountedPrice ?? "");
-        data.set("category", values.category ?? "");
-        data.set("status", values.status);
+        data.set("status", values.status ?? "active");
         const result = await saveProductAction(data);
         if (result.error) {
           setError(result.error);
@@ -69,41 +67,18 @@ export function ProductForm({ product }: { product?: AffiliateProduct }) {
       })}
     >
       <div>
-        <Label>Product name</Label>
-        <Input {...form.register("name")} />
-        <FieldError message={form.formState.errors.name?.message} />
+        <Label>Content</Label>
+        <Textarea
+          {...form.register("description")}
+          placeholder="cheapest i can find 4 u"
+        />
+        <FieldError message={form.formState.errors.description?.message} />
+        <p className="mt-1 text-xs text-zinc-500">
+          This text goes at the top of the Facebook post. The Shopee link is added after it and becomes clickable.
+        </p>
       </div>
       <div>
-        <Label>Category</Label>
-        <Input {...form.register("category")} />
-      </div>
-      <div className="md:col-span-2">
-        <Label>Description</Label>
-        <Textarea {...form.register("description")} />
-      </div>
-      <div className="md:col-span-2">
-        <Label>Shopee affiliate URL</Label>
-        <Input {...form.register("affiliateUrl")} />
-        <FieldError message={form.formState.errors.affiliateUrl?.message} />
-      </div>
-      <div>
-        <Label>Original price</Label>
-        <Input type="number" step="0.01" {...form.register("originalPrice")} />
-      </div>
-      <div>
-        <Label>Discounted price</Label>
-        <Input type="number" step="0.01" {...form.register("discountedPrice")} />
-      </div>
-      <div>
-        <Label>Status</Label>
-        <Select {...form.register("status")}>
-          <option value="active">Active</option>
-          <option value="inactive">Inactive</option>
-          <option value="archived">Archived</option>
-        </Select>
-      </div>
-      <div>
-        <Label>Product image</Label>
+        <Label>Image</Label>
         <Input
           type="file"
           accept="image/png,image/jpeg,image/webp,image/gif"
@@ -112,13 +87,27 @@ export function ProductForm({ product }: { product?: AffiliateProduct }) {
             if (file) void upload(file);
           }}
         />
+        <FieldError message={form.formState.errors.imageUrl?.message} />
+      </div>
+      <div>
+        <Label>Shopee affiliate link</Label>
+        <Input {...form.register("affiliateUrl")} placeholder="https://s.shopee.ph/..." />
+        <FieldError message={form.formState.errors.affiliateUrl?.message} />
+      </div>
+      <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4">
+        <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">Phone preview</p>
+        <p className="mt-3 whitespace-pre-wrap text-sm text-zinc-900">
+          {previewMessage || "Your content and Shopee link will appear here."}
+        </p>
         {imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={imageUrl} alt="" className="mt-3 h-28 w-28 rounded-xl object-cover" />
-        ) : null}
+          <img src={imageUrl} alt="" className="mt-3 max-h-80 w-full rounded-xl object-cover" />
+        ) : (
+          <p className="mt-3 text-sm text-zinc-500">Upload the image that should appear under the link.</p>
+        )}
       </div>
-      {error ? <p className="md:col-span-2 text-sm text-red-600">{error}</p> : null}
-      <div className="md:col-span-2">
+      {error ? <p className="text-sm text-red-600">{error}</p> : null}
+      <div>
         <Button type="submit" disabled={form.formState.isSubmitting}>
           {product ? "Save product" : "Add product"}
         </Button>

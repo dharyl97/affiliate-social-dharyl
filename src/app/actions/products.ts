@@ -2,24 +2,15 @@
 
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
+import { titleFromContent } from "@/lib/facebook/post-format";
 import { productSchema } from "@/lib/validations";
-
-function parsePrice(value?: string) {
-  if (!value) return null;
-  const amount = Number(value);
-  return Number.isFinite(amount) ? amount : null;
-}
 
 export async function saveProductAction(formData: FormData) {
   const { supabase, userId } = await requireUser();
   const parsed = productSchema.safeParse({
-    name: formData.get("name"),
-    description: formData.get("description") || undefined,
+    description: formData.get("description") || "",
     affiliateUrl: formData.get("affiliateUrl"),
     imageUrl: formData.get("imageUrl") || "",
-    originalPrice: formData.get("originalPrice") || undefined,
-    discountedPrice: formData.get("discountedPrice") || undefined,
-    category: formData.get("category") || undefined,
     status: formData.get("status") || "active",
   });
 
@@ -29,15 +20,12 @@ export async function saveProductAction(formData: FormData) {
 
   const payload = {
     user_id: userId,
-    name: parsed.data.name,
-    description: parsed.data.description || null,
+    name: titleFromContent(parsed.data.description),
+    description: parsed.data.description,
     affiliate_url: parsed.data.affiliateUrl,
-    image_url: parsed.data.imageUrl || null,
+    image_url: parsed.data.imageUrl,
     image_path: String(formData.get("imagePath") || "") || null,
-    original_price: parsePrice(parsed.data.originalPrice),
-    discounted_price: parsePrice(parsed.data.discountedPrice),
-    category: parsed.data.category || null,
-    status: parsed.data.status,
+    status: parsed.data.status ?? "active",
   };
 
   const id = String(formData.get("id") ?? "");
