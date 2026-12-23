@@ -50,6 +50,9 @@ export function ContentForm({
   const caption = useWatch({ control: form.control, name: "caption" });
   const affiliateLink = useWatch({ control: form.control, name: "affiliateLink" });
   const selectedGroups = useWatch({ control: form.control, name: "groupIds" }) ?? [];
+  const enabledGroups = groups.filter((group) => group.is_enabled);
+  const allGroupsSelected =
+    enabledGroups.length > 0 && enabledGroups.every((group) => selectedGroups.includes(group.id));
   const previewMessage = buildFacebookPostMessage(caption, affiliateLink);
 
   function setPickedImages(next: PickedImage[]) {
@@ -141,9 +144,28 @@ export function ContentForm({
         </Select>
       </div>
       <div>
-        <Label>Facebook Groups for manual sharing</Label>
-        <div className="grid gap-2 rounded-xl border border-zinc-200 p-3 md:grid-cols-2">
-          {groups.filter((group) => group.is_enabled).map((group) => (
+        <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+          <Label>Facebook Groups for manual sharing</Label>
+          <label className="flex items-center gap-2 text-sm text-zinc-700">
+            <input
+              type="checkbox"
+              checked={allGroupsSelected}
+              disabled={enabledGroups.length === 0}
+              onChange={(event) => {
+                form.setValue(
+                  "groupIds",
+                  event.target.checked ? enabledGroups.map((group) => group.id) : [],
+                );
+              }}
+            />
+            Select all groups
+          </label>
+        </div>
+        <p className="mb-2 text-xs text-zinc-500">
+          {selectedGroups.length} of {enabledGroups.length} groups selected
+        </p>
+        <div className="grid max-h-80 gap-2 overflow-y-auto rounded-xl border border-zinc-200 p-3 md:grid-cols-2">
+          {enabledGroups.map((group) => (
             <label key={group.id} className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"
@@ -162,7 +184,7 @@ export function ContentForm({
               {group.name}
             </label>
           ))}
-          {groups.length === 0 ? <p className="text-sm text-zinc-500">No groups in the directory yet.</p> : null}
+          {enabledGroups.length === 0 ? <p className="text-sm text-zinc-500">No groups in the directory yet.</p> : null}
         </div>
       </div>
       <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4">
